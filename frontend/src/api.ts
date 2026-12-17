@@ -1,4 +1,4 @@
-import type { AdminUser, Role, AuthResponse, User, Category, Restriction, Profile, ProfileUpdate, Recommendations, Selection, RestaurantDetail, Nearby } from './types';
+import type { AdminMenu, AdminRestaurant, AdminUser, MenuInput, RestaurantInput, Role, AuthResponse, User, Category, Restriction, Profile, ProfileUpdate, Recommendations, Selection, RestaurantDetail, Nearby } from './types';
 const rawBaseUrl = process.env.EXPO_PUBLIC_API_BASE_URL;
 const baseUrl = rawBaseUrl?.replace(/\/$/, '');
 export class ApiError extends Error {
@@ -53,4 +53,12 @@ export const api = {
     request<Nearby>(`/api/restaurants/nearby?lat=${q(lat)}&lng=${q(lng)}&radius=1000${category ? `&category=${category}` : ''}`, 'GET', undefined, token),
   adminUsers: (token: string) => request<AdminUser[]>('/api/admin/users', 'GET', undefined, token),
   changeRole: (token: string, userId: number, role: Role) => request<AdminUser>(`/api/admin/users/${userId}/role`, 'PATCH', { role }, token),
+  adminRestaurants: (token: string, query = '') => request<AdminRestaurant[]>(`/api/admin/restaurants${query.trim() ? `?query=${q(query.trim())}` : ''}`, 'GET', undefined, token),
+  createRestaurant: (token: string, body: RestaurantInput) => request<AdminRestaurant>('/api/admin/restaurants', 'POST', body, token),
+  updateRestaurant: (token: string, id: number, body: RestaurantInput) => request<AdminRestaurant>(`/api/admin/restaurants/${id}`, 'PUT', body, token),
+  deleteRestaurant: (token: string, id: number) => request<void>(`/api/admin/restaurants/${id}`, 'DELETE', undefined, token),
+  adminMenus: (token: string, restaurantId: number) => request<AdminMenu[]>(`/api/admin/restaurants/${restaurantId}/menus`, 'GET', undefined, token),
+  createMenu: (token: string, restaurantId: number, body: MenuInput) => request<AdminMenu>(`/api/admin/restaurants/${restaurantId}/menus`, 'POST', body, token),
+  updateMenu: (token: string, menuId: number, body: MenuInput) => request<AdminMenu>(`/api/admin/menus/${menuId}`, 'PUT', body, token),
+  deleteMenu: (token: string, menuId: number) => request<void>(`/api/admin/menus/${menuId}`, 'DELETE', undefined, token),
 };

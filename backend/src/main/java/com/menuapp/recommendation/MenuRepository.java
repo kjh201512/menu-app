@@ -7,4 +7,5 @@ public interface MenuRepository extends JpaRepository<Menu,Long> {
     @Query("select distinct m from Menu m join fetch m.restaurant r left join fetch m.ingredients where r.latitude between :minLat and :maxLat")
     List<Menu> findCandidates(@Param("minLat") double minLat,@Param("maxLat") double maxLat);
     List<Menu> findByRestaurant_IdOrderByIdAsc(Long restaurantId);
+    long countByRestaurant_Id(Long restaurantId);
 }

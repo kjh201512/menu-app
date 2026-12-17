@@ -8,6 +8,8 @@ type Props = {
   restaurants: NearbyRestaurant[];
   selectedId: number | null;
   onSelect: (restaurantId: number) => void;
+  onPick?: (lat: number, lng: number) => void;
+  picked?: { lat: number; lng: number } | null;
 };
 
 type MapState = 'loading' | 'ready' | 'error' | 'nokey';
@@ -43,12 +45,15 @@ function pinStyle(selected: boolean): string {
   ].join(';');
 }
 
-export function KakaoMap({ center, restaurants, selectedId, onSelect }: Props) {
+export function KakaoMap({ center, restaurants, selectedId, onSelect, onPick, picked }: Props) {
   const box = useRef<any>(null);
   const map = useRef<any>(null);
   const overlays = useRef<any[]>([]);
   const selectRef = useRef(onSelect);
   selectRef.current = onSelect;
+  const pickRef = useRef(onPick);
+  pickRef.current = onPick;
+  const pickMarker = useRef<any>(null);
   const [state, setState] = useState<MapState>('loading');
   const key = process.env.EXPO_PUBLIC_KAKAO_MAP_KEY;
 
@@ -59,6 +64,9 @@ export function KakaoMap({ center, restaurants, selectedId, onSelect }: Props) {
       if (!alive || !box.current) return;
       map.current = new kakao.maps.Map(box.current, { center: new kakao.maps.LatLng(center.lat, center.lng), level: 5 });
       map.current.addControl(new kakao.maps.ZoomControl(), kakao.maps.ControlPosition.RIGHT);
+      kakao.maps.event.addListener(map.current, 'click', (event: any) => {
+        if (pickRef.current) pickRef.current(event.latLng.getLat(), event.latLng.getLng());
+      });
       setState('ready');
     }).catch(() => { if (alive) setState('error'); });
     return () => { alive = false; };
@@ -107,6 +115,20 @@ export function KakaoMap({ center, restaurants, selectedId, onSelect }: Props) {
       }));
     });
   }, [state, restaurants, selectedId, center.lat, center.lng]);
+
+  useEffect(() => {
+    if (state !== 'ready') return;
+    const kakao = (globalThis as any).kakao;
+    const doc = (globalThis as any).document;
+    if (pickMarker.current) { pickMarker.current.setMap(null); pickMarker.current = null; }
+    if (!picked) return;
+    const dot = doc.createElement('div');
+    dot.title = '선택한 위치';
+    dot.style.cssText = 'width:20px;height:20px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#FACC15;border:3px solid #0B0B0D;box-shadow:0 4px 10px rgba(0,0,0,.4)';
+    pickMarker.current = new kakao.maps.CustomOverlay({
+      position: new kakao.maps.LatLng(picked.lat, picked.lng), content: dot, yAnchor: 1, map: map.current, zIndex: 5,
+    });
+  }, [state, picked?.lat, picked?.lng]);
 
   useEffect(() => {
     if (state !== 'ready' || selectedId == null) return;

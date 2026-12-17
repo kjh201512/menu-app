@@ -25,4 +25,15 @@ public class Menu {
     public int getPrice() { return price; }
     public boolean isIngredientsComplete() { return ingredientsComplete; }
     public List<String> ingredientNames() { return ingredients.stream().map(MenuIngredient::getIngredientName).sorted().toList(); }
+    public void changeCategory(Category category) { this.category=category; }
+    public void update(String name,int price,List<String> ingredientNames) {
+        this.name=name;this.price=price;
+        Set<String> wanted=new LinkedHashSet<>();
+        ingredientNames.stream().map(IngredientNormalizer::normalize).forEach(wanted::add);
+        ingredients.removeIf(i->!wanted.contains(i.getIngredientName()));
+        Set<String> kept=new HashSet<>();
+        ingredients.forEach(i->kept.add(i.getIngredientName()));
+        wanted.stream().filter(n->!kept.contains(n)).forEach(n->ingredients.add(new MenuIngredient(this,n)));
+        this.ingredientsComplete=!ingredients.isEmpty();
+    }
 }

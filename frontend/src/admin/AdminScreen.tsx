@@ -3,12 +3,14 @@ import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'rea
 import { StatusBar } from 'expo-status-bar';
 import { C } from '../theme';
 import type { User } from '../types';
+import { AdminRestaurants } from './AdminRestaurants';
 import { AdminUsers } from './AdminUsers';
 
-type Tab = 'users';
+type Tab = 'restaurants' | 'users';
 type Props = { token: string; me: User; onClose: () => void; onUnauthorized: () => void };
 
 const TABS: { key: Tab; label: string }[] = [
+  { key: 'restaurants', label: '식당·메뉴 관리' },
   { key: 'users', label: '사용자 관리' },
 ];
 
@@ -28,6 +30,7 @@ export function AdminScreen({ token, me, onClose, onUnauthorized }: Props) {
       </Pressable>)}
     </View>
     <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
+      {tab === 'restaurants' && <AdminRestaurants token={token} onUnauthorized={onUnauthorized} />}
       {tab === 'users' && <AdminUsers token={token} me={me} onUnauthorized={onUnauthorized} />}
     </ScrollView>
   </SafeAreaView>;

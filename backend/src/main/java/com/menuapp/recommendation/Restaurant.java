@@ -30,4 +30,8 @@ public class Restaurant {
     public Category getCategory() { return category; }
     public String getBusinessHours() { return businessHours; }
     public String getImageUrl() { return imageUrl; }
+    public String getExternalPlaceId() { return externalPlaceId; }
+    public void update(String name,Category category,double latitude,double longitude,String businessHours,String imageUrl) {
+        this.name=name;this.category=category;this.latitude=latitude;this.longitude=longitude;this.businessHours=businessHours;this.imageUrl=imageUrl;
+    }
 }

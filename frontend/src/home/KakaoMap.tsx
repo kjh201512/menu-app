@@ -8,6 +8,8 @@ type Props = {
   restaurants: NearbyRestaurant[];
   selectedId: number | null;
   onSelect: (restaurantId: number) => void;
+  onPick?: (lat: number, lng: number) => void;
+  picked?: { lat: number; lng: number } | null;
 };
 
 export function KakaoMap({ restaurants }: Props) {
