@@ -10,6 +10,7 @@ import com.menuapp.recommendation.Menu;
 import com.menuapp.recommendation.MenuRepository;
 import com.menuapp.recommendation.Restaurant;
 import com.menuapp.recommendation.RestaurantRepository;
+import com.menuapp.recommendation.TravelTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -27,13 +28,15 @@ public class RestaurantService {
     public record Detail(Long restaurantId, String name, String category, Long distanceMeters,
                          String businessHours, String openStatus, String openStatusLabel,
                          List<String> signatureMenus, String mapUrl,
-                         String imageUrl, double latitude, double longitude) {}
+                         String imageUrl, double latitude, double longitude,
+                         Integer walkMinutes, Integer driveMinutes) {}
 
     public record MenuView(Long menuId, String name, int price) {}
 
     public record NearbyItem(Long restaurantId, String name, String category, double latitude, double longitude,
                              long distanceMeters, String businessHours, String openStatus, String openStatusLabel,
-                             String imageUrl, List<MenuView> menus, int hiddenMenuCount) {}
+                             String imageUrl, List<MenuView> menus, int hiddenMenuCount,
+                             int walkMinutes, int driveMinutes) {}
 
     public record Nearby(double lat, double lng, int radiusMeters, String category, int count, List<NearbyItem> items) {}
 
@@ -59,9 +62,9 @@ public class RestaurantService {
         Restaurant restaurant = restaurants.findById(restaurantId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "RESTAURANT_NOT_FOUND", "식당 정보를 찾을 수 없습니다."));
         boolean hasLocation = lat != null && lng != null && validCoordinates(lat, lng);
-        Long distance = hasLocation
-                ? Math.round(GeoDistance.meters(lat, lng, restaurant.getLatitude(), restaurant.getLongitude()))
-                : null;
+        Double meters = hasLocation ? GeoDistance.meters(lat, lng, restaurant.getLatitude(), restaurant.getLongitude()) : null;
+        Long distance = meters == null ? null : Math.round(meters);
+        TravelTime.Estimate travel = meters == null ? null : TravelTime.estimate(meters);
         BusinessHours.Status status = BusinessHours.statusAt(restaurant.getBusinessHours(), LocalTime.now(SEOUL));
         List<String> signature = menus.findByRestaurant_IdOrderByIdAsc(restaurant.getId()).stream()
                 .filter(Menu::isIngredientsComplete)
@@ -71,7 +74,8 @@ public class RestaurantService {
         return new Detail(restaurant.getId(), restaurant.getName(), restaurant.getCategory().name(), distance,
                 hours(restaurant), status.name(), status.label(), signature,
                 maps.googleMapUrl(restaurant.getLatitude(), restaurant.getLongitude()),
-                restaurant.getImageUrl(), restaurant.getLatitude(), restaurant.getLongitude());
+                restaurant.getImageUrl(), restaurant.getLatitude(), restaurant.getLongitude(),
+                travel == null ? null : travel.walkMinutes(), travel == null ? null : travel.driveMinutes());
     }
 
     @Transactional(readOnly = true)
@@ -98,9 +102,10 @@ public class RestaurantService {
                     .toList();
             if (allowed.isEmpty()) continue;
             BusinessHours.Status status = BusinessHours.statusAt(r.getBusinessHours(), now);
+            TravelTime.Estimate travel = TravelTime.estimate(distance);
             items.add(new NearbyItem(r.getId(), r.getName(), r.getCategory().name(), r.getLatitude(), r.getLongitude(),
                     Math.round(distance), hours(r), status.name(), status.label(), r.getImageUrl(),
-                    allowed, list.size() - allowed.size()));
+                    allowed, list.size() - allowed.size(), travel.walkMinutes(), travel.driveMinutes()));
         }
         items.sort(Comparator.comparingLong(NearbyItem::distanceMeters).thenComparing(NearbyItem::restaurantId));
         return new Nearby(lat, lng, radiusMeters, category == null ? null : category.name(), items.size(), items);

@@ -273,7 +273,7 @@ function RestaurantRow({ item, active, onPress }: { item: NearbyRestaurant; acti
         <StatusBadge status={item.openStatus} label={item.openStatusLabel} />
       </View>
       <Text style={s.rowMeta} numberOfLines={1}>
-        {CATEGORY_LABELS[item.category]} · {item.distanceMeters.toLocaleString()}m{item.businessHours ? ` · ${item.businessHours}` : ''}
+        {CATEGORY_LABELS[item.category]} · {item.distanceMeters.toLocaleString()}m · 도보 {item.walkMinutes}분{item.businessHours ? ` · ${item.businessHours}` : ''}
       </Text>
       <Text style={s.rowMenus} numberOfLines={1}>{item.menus.map(m => `${m.name} ${m.price.toLocaleString()}원`).join('  ·  ')}</Text>
       {item.hiddenMenuCount > 0 && <Text style={s.rowHidden}>제외 재료로 메뉴 {item.hiddenMenuCount}개 숨김</Text>}

@@ -25,6 +25,7 @@ export function RecommendationCards({ items, onSelect, disabled = false }: { ite
             <Text style={s.price}>{item.price.toLocaleString()}원</Text>
             <Text style={s.distance}>{item.distanceMeters.toLocaleString()}m</Text>
           </View>
+          <Text style={s.travel} numberOfLines={1}>🚶 도보 {item.walkMinutes}분 · 🚗 차량 {item.driveMinutes}분</Text>
           <Text style={s.ingredients} numberOfLines={1}>{item.ingredients.join(' · ')}</Text>
           {onSelect && <Pressable accessibilityRole="button" accessibilityLabel={`${item.menuName} 선택`} disabled={disabled}
             onPress={() => onSelect(item)} style={({ pressed }) => [s.select, (disabled || pressed) && s.dim]}>
@@ -53,6 +54,7 @@ const s = StyleSheet.create({
   metaRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 },
   price: { color: C.text, fontWeight: '800', fontSize: 15 },
   distance: { color: C.red, fontWeight: '700', fontSize: 13 },
+  travel: { color: C.sub, fontSize: 12, marginTop: 6 },
   ingredients: { color: C.faint, fontSize: 12, marginTop: 6 },
   select: { marginTop: 12, backgroundColor: C.red, borderRadius: 12, paddingVertical: 11, alignItems: 'center' },
   selectText: { color: C.white, fontWeight: '800', fontSize: 14 },

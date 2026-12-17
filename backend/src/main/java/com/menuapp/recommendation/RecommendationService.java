@@ -10,7 +10,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class RecommendationService {
     public record Card(Long menuId,Long restaurantId,String menuName,String restaurantName,Category category,
-                       int price,long distanceMeters,boolean preferred,List<String> ingredients,String imageUrl) {}
+                       int price,long distanceMeters,boolean preferred,List<String> ingredients,String imageUrl,
+                       int walkMinutes,int driveMinutes) {}
     public record Result(String sessionId,int count,int availableCount,String message,List<Card> items) {}
     public record Selection(String sessionId, Long menuId, Long restaurantId, String menuName, String restaurantName) {}
     private record Candidate(Menu menu,double distance,double weight) {}
@@ -56,9 +57,13 @@ public class RecommendationService {
             .toList();
         var selected=candidates.stream().limit(3).toList();
         logs.saveAll(selected.stream().map(c->new RecommendationLog(user,c.menu(),sessionId)).toList());
-        var cards=selected.stream().map(c->new Card(c.menu().getId(),c.menu().getRestaurant().getId(),c.menu().getName(),
-            c.menu().getRestaurant().getName(),c.menu().getCategory(),c.menu().getPrice(),Math.round(c.distance()),
-            weights.containsKey(c.menu().getCategory()),c.menu().ingredientNames(),c.menu().getRestaurant().getImageUrl())).toList();
+        var cards=selected.stream().map(c->{
+            var travel=TravelTime.estimate(c.distance());
+            return new Card(c.menu().getId(),c.menu().getRestaurant().getId(),c.menu().getName(),
+                c.menu().getRestaurant().getName(),c.menu().getCategory(),c.menu().getPrice(),Math.round(c.distance()),
+                weights.containsKey(c.menu().getCategory()),c.menu().ingredientNames(),c.menu().getRestaurant().getImageUrl(),
+                travel.walkMinutes(),travel.driveMinutes());
+        }).toList();
         return new Result(sessionId,cards.size(),candidates.size(),message(cards.size(),!excluded.isEmpty()),cards);
     }
     private String message(int count,boolean reroll) {

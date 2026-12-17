@@ -21,6 +21,9 @@ export function RestaurantSheet({ visible, detail, item, selection, onClose }: P
   const uri = assetUrl(detail.imageUrl);
   const menus: MenuView[] = item?.menus ?? detail.signatureMenus.map((name, i) => ({ menuId: -(i + 1), name, price: 0 }));
   const distance = detail.distanceMeters != null ? `${detail.distanceMeters.toLocaleString()} m · 직선거리` : '정보 없음';
+  const travel = detail.walkMinutes != null && detail.driveMinutes != null
+    ? `도보 ${detail.walkMinutes}분 · 차량 ${detail.driveMinutes}분 (예상)`
+    : '위치 정보가 없어 계산할 수 없어요';
 
   return <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
     <View style={[s.backdrop, wide ? s.center : s.bottom]}>
@@ -41,6 +44,7 @@ export function RestaurantSheet({ visible, detail, item, selection, onClose }: P
             <View style={s.infoBox}>
               <View style={s.info}><Text style={s.infoLabel}>영업시간</Text><Text style={s.infoValue}>{detail.businessHours ?? '정보 없음'}</Text></View>
               <View style={s.info}><Text style={s.infoLabel}>거리</Text><Text style={s.infoValue}>{distance}</Text></View>
+              <View style={s.info}><Text style={s.infoLabel}>이동 시간</Text><Text style={s.infoValue}>{travel}</Text></View>
             </View>
             <Text style={s.menuTitle}>메뉴</Text>
             {menus.length === 0 && <Text style={s.emptyText}>정보 없음</Text>}
@@ -52,6 +56,7 @@ export function RestaurantSheet({ visible, detail, item, selection, onClose }: P
               </View>;
             })}
             {item && item.hiddenMenuCount > 0 && <Text style={s.hidden}>제외 재료가 들어간 메뉴 {item.hiddenMenuCount}개는 숨겼어요.</Text>}
+            {detail.walkMinutes != null && <Text style={s.notice}>이동 시간은 직선거리에 도로 보정치를 곱해 도보 4.5km/h, 차량 20km/h로 추정한 값이에요.</Text>}
             <Text style={s.notice}>등록된 식재료 기준 필터 결과예요. 실제 알레르겐·교차오염은 가게에 꼭 확인하세요.</Text>
             <View style={s.actions}>
               <Pressable style={({ pressed }) => [s.primary, pressed && s.dim]} accessibilityRole="button"
