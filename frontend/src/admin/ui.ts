@@ -1,0 +1,31 @@
+import { StyleSheet } from 'react-native';
+import { C } from '../theme';
+
+export const ui = StyleSheet.create({
+  card: { backgroundColor: C.surface, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: C.line, marginBottom: 12 },
+  title: { color: C.text, fontSize: 18, fontWeight: '800' },
+  sub: { color: C.sub, fontSize: 12, lineHeight: 18, marginTop: 4 },
+  label: { color: C.text, fontSize: 13, fontWeight: '700', marginTop: 12, marginBottom: 6 },
+  input: { backgroundColor: C.surface2, borderWidth: 1, borderColor: C.line, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10,
+    color: C.text, fontSize: 14 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  chip: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface2 },
+  chipOn: { backgroundColor: C.red, borderColor: C.red },
+  chipText: { color: C.sub, fontSize: 12, fontWeight: '700' },
+  chipTextOn: { color: C.white },
+  primary: { backgroundColor: C.red, borderRadius: 10, paddingHorizontal: 16, paddingVertical: 11, alignItems: 'center' },
+  primaryText: { color: C.white, fontWeight: '800', fontSize: 14 },
+  secondary: { backgroundColor: C.surface2, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10, alignItems: 'center',
+    borderWidth: 1, borderColor: C.line },
+  secondaryText: { color: C.text, fontWeight: '700', fontSize: 13 },
+  danger: { color: C.red, fontWeight: '700', fontSize: 13, padding: 6 },
+  error: { color: C.white, backgroundColor: C.redSoft, borderWidth: 1, borderColor: C.red, borderRadius: 10, padding: 12, marginBottom: 12, lineHeight: 20 },
+  ok: { color: C.open, backgroundColor: C.openBg, borderRadius: 10, padding: 12, marginBottom: 12, lineHeight: 20 },
+  dim: { opacity: 0.45 },
+  badge: { borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3, backgroundColor: C.surface2, borderWidth: 1, borderColor: C.line },
+  badgeText: { color: C.sub, fontSize: 11, fontWeight: '700' },
+  badgeAdmin: { backgroundColor: C.redSoft, borderColor: C.red },
+  badgeAdminText: { color: C.white },
+  empty: { color: C.sub, paddingVertical: 20, textAlign: 'center' },
+});

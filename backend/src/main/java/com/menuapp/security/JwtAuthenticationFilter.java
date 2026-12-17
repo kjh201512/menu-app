@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.util.List;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
@@ -30,8 +31,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         try {
             if (!header.startsWith("Bearer ") || header.substring(7).isBlank()) throw new BadCredentialsException("Invalid bearer header");
             Long userId = jwt.parseUserId(header.substring(7));
-            if (!users.existsById(userId)) throw new BadCredentialsException("Unknown user");
-            var auth = new UsernamePasswordAuthenticationToken(userId, null, List.of());
+            var user = users.findById(userId).orElseThrow(() -> new BadCredentialsException("Unknown user"));
+            var auth = new UsernamePasswordAuthenticationToken(userId, null, List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().name())));
             auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
             SecurityContextHolder.getContext().setAuthentication(auth);
         } catch (JwtException | IllegalArgumentException | BadCredentialsException e) {

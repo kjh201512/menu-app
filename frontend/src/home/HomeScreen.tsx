@@ -17,11 +17,12 @@ type Props = {
   email: string;
   profile: Profile;
   onEditProfile: () => void;
+  onAdmin?: () => void;
   onLogout: () => void;
   onUnauthorized: () => void;
 };
 
-export function HomeScreen({ token, email, profile, onEditProfile, onLogout, onUnauthorized }: Props) {
+export function HomeScreen({ token, email, profile, onEditProfile, onAdmin, onLogout, onUnauthorized }: Props) {
   const { width } = useWindowDimensions();
   const wide = width >= 980;
   const [place, setPlace] = useState<Place>(DEMO_PLACE);
@@ -141,6 +142,7 @@ export function HomeScreen({ token, email, profile, onEditProfile, onLogout, onU
     </View>
     <View style={s.headerRight}>
       {wide && <Text style={s.email} numberOfLines={1}>{email}</Text>}
+      {onAdmin && <Pressable onPress={onAdmin} style={s.adminButton} accessibilityRole="button"><Text style={s.adminText}>관리자</Text></Pressable>}
       <Pressable onPress={onEditProfile} style={s.ghost} accessibilityRole="button"><Text style={s.ghostText}>내 프로필</Text></Pressable>
       <Pressable onPress={onLogout} style={s.ghost} accessibilityRole="button"><Text style={s.ghostText}>로그아웃</Text></Pressable>
     </View>
@@ -294,6 +296,8 @@ const s = StyleSheet.create({
   email: { color: C.faint, fontSize: 12, marginRight: 6, maxWidth: 200 },
   ghost: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10 },
   ghostText: { color: C.sub, fontWeight: '700', fontSize: 13 },
+  adminButton: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10, borderWidth: 1, borderColor: C.red, backgroundColor: C.redSoft },
+  adminText: { color: C.white, fontWeight: '800', fontSize: 13 },
   placeMenu: { marginHorizontal: 20, marginTop: 10, backgroundColor: C.surface, borderRadius: 16, borderWidth: 1, borderColor: C.line,
     overflow: 'hidden', maxWidth: 420 },
   placeOption: { padding: 16, borderBottomWidth: 1, borderBottomColor: C.line },

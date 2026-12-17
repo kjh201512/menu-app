@@ -40,7 +40,7 @@ public class AuthService {
     }
     private AuthResponse response(User user, String nextScreen) {
         return new AuthResponse(jwt.issue(user.getId()), "Bearer", jwt.ttlSeconds(),
-            new UserView(user.getId(), user.getEmail(), user.getNickname()), nextScreen);
+            new UserView(user.getId(), user.getEmail(), user.getNickname(), user.getRole().name()), nextScreen);
     }
     private ApiException duplicateEmail() {
         return new ApiException(HttpStatus.CONFLICT, "EMAIL_ALREADY_EXISTS", "이미 가입된 이메일입니다. 로그인해 주세요.");

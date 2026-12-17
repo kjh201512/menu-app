@@ -1,4 +1,5 @@
-export type User = { id: number; email: string; nickname: string };
+export type Role = 'USER' | 'ADMIN';
+export type User = { id: number; email: string; nickname: string; role?: Role };
 export type Destination = 'ONBOARDING' | 'HOME';
 export type AuthResponse = { accessToken: string; tokenType: 'Bearer'; expiresIn: number; user: User; nextScreen: Destination };
 export type Session = { accessToken: string; user: User; destination: Destination };
@@ -17,4 +18,5 @@ export type RestaurantDetail = { restaurantId: number; name: string; category: C
 export type MenuView = { menuId: number; name: string; price: number };
 export type NearbyRestaurant = { restaurantId: number; name: string; category: Category; latitude: number; longitude: number; distanceMeters: number;
   businessHours: string | null; openStatus: OpenStatus; openStatusLabel: string; imageUrl: string | null; menus: MenuView[]; hiddenMenuCount: number };
+export type AdminUser = { userId: number; email: string; nickname: string; role: Role; createdAt: string; onboardingCompleted: boolean };
 export type Nearby = { lat: number; lng: number; radiusMeters: number; category: Category | null; count: number; items: NearbyRestaurant[] };

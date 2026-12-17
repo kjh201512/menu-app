@@ -7,7 +7,7 @@ public final class AuthDtos {
     public record Credentials(@ValidEmail String email, @ValidPassword String password) {
         public Credentials { email = CredentialsPolicy.normalizeEmail(email); }
     }
-    public record UserView(Long id, String email, String nickname) {}
+    public record UserView(Long id, String email, String nickname, String role) {}
     public record AuthResponse(String accessToken, String tokenType, long expiresIn,
                                UserView user, String nextScreen) {}
 }

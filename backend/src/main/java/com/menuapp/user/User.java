@@ -20,6 +20,9 @@ public class User {
     private Instant createdAt;
     @Column(name = "restrictions_completed", nullable = false)
     private boolean restrictionsCompleted;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private Role role = Role.USER;
     public boolean isRestrictionsCompleted() { return restrictionsCompleted; }
     public void completeRestrictions() { restrictionsCompleted = true; }
     protected User() {}
@@ -35,4 +38,6 @@ public class User {
     public String getNickname() { return nickname; }
     public Instant getCreatedAt() { return createdAt; }
     public void changeNickname(String nickname) { this.nickname = nickname; }
+    public Role getRole() { return role; }
+    public void changeRole(Role role) { this.role = role; }
 }

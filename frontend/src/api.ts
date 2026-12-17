@@ -1,11 +1,12 @@
-import type { AuthResponse, User, Category, Restriction, Profile, ProfileUpdate, Recommendations, Selection, RestaurantDetail, Nearby } from './types';
+import type { AdminUser, Role, AuthResponse, User, Category, Restriction, Profile, ProfileUpdate, Recommendations, Selection, RestaurantDetail, Nearby } from './types';
 const rawBaseUrl = process.env.EXPO_PUBLIC_API_BASE_URL;
 const baseUrl = rawBaseUrl?.replace(/\/$/, '');
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string,
               public fieldErrors: Record<string, string> = {}) { super(message); }
 }
-async function request<T>(path: string, method: 'POST' | 'GET' | 'PUT', body?: unknown, token?: string): Promise<T> {
+type Method = 'POST' | 'GET' | 'PUT' | 'PATCH' | 'DELETE';
+async function request<T>(path: string, method: Method, body?: unknown, token?: string): Promise<T> {
   if (!baseUrl) throw new ApiError(0, 'CONFIG_ERROR', '.env의 EXPO_PUBLIC_API_BASE_URL을 설정해 주세요.');
   if (!__DEV__ && !baseUrl.startsWith('https://'))
     throw new ApiError(0, 'CONFIG_ERROR', '배포 앱은 HTTPS API 주소를 사용해야 합니다.');
@@ -18,6 +19,7 @@ async function request<T>(path: string, method: 'POST' | 'GET' | 'PUT', body?: u
                  ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
     });
+    if (response.status === 204) return undefined as T;
     const data = await response.json().catch(() => null);
     if (!response.ok) throw new ApiError(response.status, data?.code ?? 'HTTP_ERROR',
       data?.message ?? '요청을 처리하지 못했습니다.', data?.fieldErrors ?? {});
@@ -49,4 +51,6 @@ export const api = {
   restaurant: (token: string, restaurantId: number, lat: number, lng: number) => request<RestaurantDetail>(`/api/restaurants/${restaurantId}?lat=${q(lat)}&lng=${q(lng)}`, 'GET', undefined, token),
   nearby: (token: string, lat: number, lng: number, category?: Category | null) =>
     request<Nearby>(`/api/restaurants/nearby?lat=${q(lat)}&lng=${q(lng)}&radius=1000${category ? `&category=${category}` : ''}`, 'GET', undefined, token),
+  adminUsers: (token: string) => request<AdminUser[]>('/api/admin/users', 'GET', undefined, token),
+  changeRole: (token: string, userId: number, role: Role) => request<AdminUser>(`/api/admin/users/${userId}/role`, 'PATCH', { role }, token),
 };

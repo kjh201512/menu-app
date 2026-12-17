@@ -12,6 +12,6 @@ public class CurrentUserController {
     @GetMapping("/api/users/me")
     public UserView me(@AuthenticationPrincipal Long userId) {
         User user = users.findById(userId).orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "다시 로그인해 주세요."));
-        return new UserView(user.getId(), user.getEmail(), user.getNickname());
+        return new UserView(user.getId(), user.getEmail(), user.getNickname(), user.getRole().name());
     }
 }

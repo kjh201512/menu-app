@@ -6,9 +6,10 @@ import { CATEGORY_EMOJI, CATEGORY_LABELS, CATEGORY_ORDER, PRESET_INGREDIENTS } f
 import { addRestriction } from './profileRules';
 import { HomeScreen } from './home/HomeScreen';
 import { ProfileScreen } from './profile/ProfileScreen';
+import { AdminScreen } from './admin/AdminScreen';
 import { C } from './theme';
 import type { Category, Profile, Restriction, RestrictionType, Session } from './types';
-type Screen = 'PREFERENCES' | 'RESTRICTIONS' | 'HOME' | 'PROFILE';
+type Screen = 'PREFERENCES' | 'RESTRICTIONS' | 'HOME' | 'PROFILE' | 'ADMIN';
 export function MainFlow({ session, onLogout }: { session: Session; onLogout: () => Promise<void> }) {
   const [screen, setScreen] = useState<Screen>(session.destination === 'ONBOARDING' ? 'PREFERENCES' : 'HOME');
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -86,7 +87,10 @@ export function MainFlow({ session, onLogout }: { session: Session; onLogout: ()
     {button('다시 시도', () => setReload(n => n + 1))}{button('로그아웃', () => { void onLogout(); }, true)}</View></SafeAreaView>;
   if (screen === 'PROFILE' && profile) return <ProfileScreen token={token} email={session.user.email} profile={profile}
     onSaved={profileSaved} onCancel={() => go('HOME')} onUnauthorized={() => { void logoutRef.current(); }} />;
+  if (screen === 'ADMIN' && session.user.role === 'ADMIN') return <AdminScreen token={token} me={session.user}
+    onClose={() => go('HOME')} onUnauthorized={() => { void logoutRef.current(); }} />;
   if (screen === 'HOME' && profile) return <HomeScreen token={token} email={session.user.email} profile={profile}
+    onAdmin={session.user.role === 'ADMIN' ? () => go('ADMIN') : undefined}
     onEditProfile={editProfile} onLogout={() => { void onLogout(); }} onUnauthorized={() => { void logoutRef.current(); }} />;
   return <SafeAreaView style={s.page}><StatusBar style="light" />
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
