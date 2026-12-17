@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, AppState, KeyboardAvoidingView, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { api, ApiError } from './api';
 import { CATEGORY_EMOJI, CATEGORY_LABELS, CATEGORY_ORDER, PRESET_INGREDIENTS } from './catalog';
@@ -8,7 +8,7 @@ import { HomeScreen } from './home/HomeScreen';
 import { ProfileScreen } from './profile/ProfileScreen';
 import { AdminScreen } from './admin/AdminScreen';
 import { C } from './theme';
-import type { Category, Profile, Restriction, RestrictionType, Session } from './types';
+import type { Category, Profile, Restriction, RestrictionType, Role, Session } from './types';
 type Screen = 'PREFERENCES' | 'RESTRICTIONS' | 'HOME' | 'PROFILE' | 'ADMIN';
 export function MainFlow({ session, onLogout }: { session: Session; onLogout: () => Promise<void> }) {
   const [screen, setScreen] = useState<Screen>(session.destination === 'ONBOARDING' ? 'PREFERENCES' : 'HOME');
@@ -24,6 +24,16 @@ export function MainFlow({ session, onLogout }: { session: Session; onLogout: ()
   const [initializing, setInitializing] = useState(true);
   const lock = useRef(false);
   const token = session.accessToken;
+  const [role, setRole] = useState<Role>(session.user.role ?? 'USER');
+  const refreshRole = useCallback(() => {
+    api.me(token).then(me => setRole(me.role ?? 'USER')).catch(() => undefined);
+  }, [token]);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', state => { if (state === 'active') refreshRole(); });
+    return () => sub.remove();
+  }, [refreshRole]);
+  useEffect(() => { if (screen === 'HOME') refreshRole(); }, [screen, refreshRole]);
+  useEffect(() => { if (screen === 'ADMIN' && role !== 'ADMIN') setScreen('HOME'); }, [screen, role]);
   const logoutRef = useRef(onLogout);
   logoutRef.current = onLogout;
   useEffect(() => {
@@ -87,10 +97,10 @@ export function MainFlow({ session, onLogout }: { session: Session; onLogout: ()
     {button('다시 시도', () => setReload(n => n + 1))}{button('로그아웃', () => { void onLogout(); }, true)}</View></SafeAreaView>;
   if (screen === 'PROFILE' && profile) return <ProfileScreen token={token} email={session.user.email} profile={profile}
     onSaved={profileSaved} onCancel={() => go('HOME')} onUnauthorized={() => { void logoutRef.current(); }} />;
-  if (screen === 'ADMIN' && session.user.role === 'ADMIN') return <AdminScreen token={token} me={session.user}
+  if (screen === 'ADMIN' && role === 'ADMIN') return <AdminScreen token={token} me={{ ...session.user, role }}
     onClose={() => go('HOME')} onUnauthorized={() => { void logoutRef.current(); }} />;
   if (screen === 'HOME' && profile) return <HomeScreen token={token} email={session.user.email} profile={profile}
-    onAdmin={session.user.role === 'ADMIN' ? () => go('ADMIN') : undefined}
+    onAdmin={role === 'ADMIN' ? () => go('ADMIN') : undefined}
     onEditProfile={editProfile} onLogout={() => { void onLogout(); }} onUnauthorized={() => { void logoutRef.current(); }} />;
   return <SafeAreaView style={s.page}><StatusBar style="light" />
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
