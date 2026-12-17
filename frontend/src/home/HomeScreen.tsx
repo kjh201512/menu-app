@@ -141,7 +141,7 @@ export function HomeScreen({ token, email, profile, onEditProfile, onLogout, onU
     </View>
     <View style={s.headerRight}>
       {wide && <Text style={s.email} numberOfLines={1}>{email}</Text>}
-      <Pressable onPress={onEditProfile} style={s.ghost} accessibilityRole="button"><Text style={s.ghostText}>취향 설정</Text></Pressable>
+      <Pressable onPress={onEditProfile} style={s.ghost} accessibilityRole="button"><Text style={s.ghostText}>내 프로필</Text></Pressable>
       <Pressable onPress={onLogout} style={s.ghost} accessibilityRole="button"><Text style={s.ghostText}>로그아웃</Text></Pressable>
     </View>
   </View>;

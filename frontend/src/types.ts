@@ -5,7 +5,8 @@ export type Session = { accessToken: string; user: User; destination: Destinatio
 export type Category = 'KOREAN' | 'JAPANESE' | 'CHINESE' | 'WESTERN' | 'SNACK' | 'ASIAN' | 'SALAD' | 'CHICKEN' | 'PIZZA';
 export type RestrictionType = 'ALLERGY' | 'DISLIKE';
 export type Restriction = { ingredientName: string; type: RestrictionType };
-export type Profile = { preferences: Category[]; restrictions: Restriction[]; restrictionsCompleted: boolean; onboardingCompleted: boolean };
+export type Profile = { nickname: string; preferences: Category[]; restrictions: Restriction[]; restrictionsCompleted: boolean; onboardingCompleted: boolean };
+export type ProfileUpdate = { nickname: string; categories: Category[]; items: Restriction[] };
 export type MenuCard = { menuId: number; restaurantId: number; menuName: string; restaurantName: string;
   category: Category; price: number; distanceMeters: number; preferred: boolean; ingredients: string[]; imageUrl: string | null };
 export type Recommendations = { sessionId: string; count: number; availableCount: number; message: string; items: MenuCard[] };

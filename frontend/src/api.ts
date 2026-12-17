@@ -1,4 +1,4 @@
-import type { AuthResponse, User, Category, Restriction, Profile, Recommendations, Selection, RestaurantDetail, Nearby } from './types';
+import type { AuthResponse, User, Category, Restriction, Profile, ProfileUpdate, Recommendations, Selection, RestaurantDetail, Nearby } from './types';
 const rawBaseUrl = process.env.EXPO_PUBLIC_API_BASE_URL;
 const baseUrl = rawBaseUrl?.replace(/\/$/, '');
 export class ApiError extends Error {
@@ -41,6 +41,7 @@ export const api = {
   me: (token: string) => request<User>('/api/users/me', 'GET', undefined, token),
   profile: (token: string) => request<Profile>('/api/users/me/profile', 'GET', undefined, token),
   preferences: (token: string, categories: Category[]) => request<Profile>('/api/users/me/preferences', 'PUT', { categories }, token),
+  updateProfile: (token: string, body: ProfileUpdate) => request<Profile>('/api/users/me/profile', 'PUT', body, token),
   restrictions: (token: string, items: Restriction[]) => request<Profile>('/api/users/me/restrictions', 'PUT', { items }, token),
   recommendations: (token: string, lat: number, lng: number) => request<Recommendations>(`/api/recommendations?lat=${q(lat)}&lng=${q(lng)}`, 'GET', undefined, token),
   select: (token: string, sessionId: string, menuId: number) => request<Selection>(`/api/recommendations/${q(sessionId)}/select`, 'POST', { menuId }, token),

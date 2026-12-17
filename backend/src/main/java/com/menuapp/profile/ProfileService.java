@@ -20,14 +20,35 @@ public class ProfileService {
     @Transactional
     public ProfileView savePreferences(Long userId, PreferencesRequest request) {
         User user=lockUser(userId);
-        if (request.categories()==null || request.categories().isEmpty())
-            throw new ApiException(HttpStatus.BAD_REQUEST,"PREFERENCE_REQUIRED","선호 카테고리를 1개 이상 선택해 주세요.");
-        var unique=new LinkedHashSet<>(request.categories());
-        if (unique.size()!=request.categories().size()) throw new ApiException(HttpStatus.CONFLICT,"DUPLICATE_CATEGORY","같은 카테고리를 중복 선택할 수 없습니다.");
-        var weights=preferences.findForUser(userId).stream().collect(Collectors.toMap(UserPreference::getCategory,UserPreference::getWeight));
-        preferences.deleteForUser(userId);
-        preferences.saveAllAndFlush(unique.stream().map(c->new UserPreference(user,c,weights.getOrDefault(c,1.0))).toList());
+        replacePreferences(user,uniqueCategories(request.categories()));
         return view(user);
+    }
+    @Transactional
+    public ProfileView updateProfile(Long userId, ProfileUpdateRequest request) {
+        User user=lockUser(userId);
+        String nickname=request.nickname()==null?"":request.nickname().strip();
+        if (nickname.isEmpty() || nickname.codePointCount(0,nickname.length())>20)
+            throw new ApiException(HttpStatus.BAD_REQUEST,"VALIDATION_ERROR","닉네임은 1~20자로 입력해 주세요.");
+        Set<Category> categories=uniqueCategories(request.categories());
+        List<RestrictionInput> clean=normalize(request.items());
+        replacePreferences(user,categories);
+        restrictions.deleteForUser(userId);
+        restrictions.saveAllAndFlush(clean.stream().map(r->new UserRestriction(user,r.ingredientName(),r.type())).toList());
+        user.changeNickname(nickname);
+        user.completeRestrictions();
+        return view(user);
+    }
+    private Set<Category> uniqueCategories(List<Category> categories) {
+        if (categories==null || categories.isEmpty())
+            throw new ApiException(HttpStatus.BAD_REQUEST,"PREFERENCE_REQUIRED","선호 카테고리를 1개 이상 선택해 주세요.");
+        var unique=new LinkedHashSet<>(categories);
+        if (unique.size()!=categories.size()) throw new ApiException(HttpStatus.CONFLICT,"DUPLICATE_CATEGORY","같은 카테고리를 중복 선택할 수 없습니다.");
+        return unique;
+    }
+    private void replacePreferences(User user, Set<Category> categories) {
+        var weights=preferences.findForUser(user.getId()).stream().collect(Collectors.toMap(UserPreference::getCategory,UserPreference::getWeight));
+        preferences.deleteForUser(user.getId());
+        preferences.saveAllAndFlush(categories.stream().map(c->new UserPreference(user,c,weights.getOrDefault(c,1.0))).toList());
     }
     @Transactional
     public ProfileView saveRestrictions(Long userId, RestrictionsRequest request) {
@@ -64,7 +85,7 @@ public class ProfileService {
     private ProfileView view(User user) {
         var p=preferences.findForUser(user.getId()).stream().map(UserPreference::getCategory).toList();
         var r=restrictions.findForUser(user.getId()).stream().map(x->new RestrictionInput(x.getIngredientName(),x.getType())).toList();
-        return new ProfileView(p,r,user.isRestrictionsCompleted(),!p.isEmpty() && user.isRestrictionsCompleted());
+        return new ProfileView(user.getNickname(),p,r,user.isRestrictionsCompleted(),!p.isEmpty() && user.isRestrictionsCompleted());
     }
     private User requireUser(Long id) { return users.findById(id).orElseThrow(this::unauthorized); }
     private User lockUser(Long id) { return users.lockById(id).orElseThrow(this::unauthorized); }

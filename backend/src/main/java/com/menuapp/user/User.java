@@ -34,4 +34,5 @@ public class User {
     public String getPasswordHash() { return passwordHash; }
     public String getNickname() { return nickname; }
     public Instant getCreatedAt() { return createdAt; }
+    public void changeNickname(String nickname) { this.nickname = nickname; }
 }

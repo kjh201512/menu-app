@@ -5,9 +5,10 @@ import { api, ApiError } from './api';
 import { CATEGORY_EMOJI, CATEGORY_LABELS, CATEGORY_ORDER, PRESET_INGREDIENTS } from './catalog';
 import { addRestriction } from './profileRules';
 import { HomeScreen } from './home/HomeScreen';
+import { ProfileScreen } from './profile/ProfileScreen';
 import { C } from './theme';
 import type { Category, Profile, Restriction, RestrictionType, Session } from './types';
-type Screen = 'PREFERENCES' | 'RESTRICTIONS' | 'HOME';
+type Screen = 'PREFERENCES' | 'RESTRICTIONS' | 'HOME' | 'PROFILE';
 export function MainFlow({ session, onLogout }: { session: Session; onLogout: () => Promise<void> }) {
   const [screen, setScreen] = useState<Screen>(session.destination === 'ONBOARDING' ? 'PREFERENCES' : 'HOME');
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -67,7 +68,11 @@ export function MainFlow({ session, onLogout }: { session: Session; onLogout: ()
     });
   }
   function editProfile() {
-    setCategories(profile?.preferences ?? []); setItems(profile?.restrictions ?? []); setCustom(''); go('PREFERENCES');
+    setCategories(profile?.preferences ?? []); setItems(profile?.restrictions ?? []); setCustom('');
+    go(profile?.onboardingCompleted ? 'PROFILE' : 'PREFERENCES');
+  }
+  function profileSaved(saved: Profile) {
+    setProfile(saved); setCategories(saved.preferences); setItems(saved.restrictions); setScreen('HOME');
   }
   const button = (text: string, action: () => void, secondary = false, disabled = false) => <Pressable
     accessibilityRole="button" accessibilityLabel={text} disabled={busy || disabled} onPress={action}
@@ -79,6 +84,8 @@ export function MainFlow({ session, onLogout }: { session: Session; onLogout: ()
   if (initializing) return <SafeAreaView style={s.center}><ActivityIndicator color={C.red} /><Text style={s.hint}>저장된 취향을 불러오고 있어요.</Text></SafeAreaView>;
   if (initialError) return <SafeAreaView style={s.page}><View style={s.body}><Text style={s.title}>설정을 불러오지 못했어요</Text><Text style={s.error}>{initialError}</Text>
     {button('다시 시도', () => setReload(n => n + 1))}{button('로그아웃', () => { void onLogout(); }, true)}</View></SafeAreaView>;
+  if (screen === 'PROFILE' && profile) return <ProfileScreen token={token} email={session.user.email} profile={profile}
+    onSaved={profileSaved} onCancel={() => go('HOME')} onUnauthorized={() => { void logoutRef.current(); }} />;
   if (screen === 'HOME' && profile) return <HomeScreen token={token} email={session.user.email} profile={profile}
     onEditProfile={editProfile} onLogout={() => { void onLogout(); }} onUnauthorized={() => { void logoutRef.current(); }} />;
   return <SafeAreaView style={s.page}><StatusBar style="light" />
