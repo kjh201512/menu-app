@@ -24,3 +24,13 @@ export async function currentPlace(): Promise<Place> {
     throw new Error('현재 위치를 가져오지 못했어요. 윈도우 위치 서비스가 켜져 있는지 확인해 주세요.');
   }
 }
+
+export async function watchPlace(onPlace: (place: Place) => void): Promise<() => void> {
+  const permission = await Location.requestForegroundPermissionsAsync();
+  if (permission.status !== 'granted')
+    throw new Error('위치 권한이 거부되었어요. 데모 위치(충남대 궁동)로 계속 볼 수 있어요.');
+  const subscription = await Location.watchPositionAsync(
+    { accuracy: Location.Accuracy.Balanced, distanceInterval: 50, timeInterval: 10000 },
+    position => onPlace({ lat: position.coords.latitude, lng: position.coords.longitude, label: '현재 위치 · 실시간' }));
+  return () => subscription.remove();
+}

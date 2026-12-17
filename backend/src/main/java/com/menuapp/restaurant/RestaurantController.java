@@ -1,6 +1,8 @@
 package com.menuapp.restaurant;
 
 import com.menuapp.profile.Category;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -10,10 +12,14 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class RestaurantController {
 
-    private final RestaurantService restaurants;
+    private static final Logger log = LoggerFactory.getLogger(RestaurantController.class);
 
-    public RestaurantController(RestaurantService restaurants) {
+    private final RestaurantService restaurants;
+    private final PlaceSyncService placeSync;
+
+    public RestaurantController(RestaurantService restaurants, PlaceSyncService placeSync) {
         this.restaurants = restaurants;
+        this.placeSync = placeSync;
     }
 
     @GetMapping("/api/restaurants/nearby")
@@ -22,7 +28,16 @@ public class RestaurantController {
                                            @RequestParam("lng") double lng,
                                            @RequestParam(value = "radius", defaultValue = "1000") int radius,
                                            @RequestParam(value = "category", required = false) Category category) {
-        return restaurants.nearby(userId, lat, lng, radius, category);
+        int imported = 0;
+        boolean validPoint = Double.isFinite(lat) && Double.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+        if (validPoint) {
+            try {
+                imported = placeSync.sync(lat, lng, Math.max(100, Math.min(3000, radius)));
+            } catch (RuntimeException e) {
+                log.warn("Place sync skipped: {}", e.getClass().getSimpleName());
+            }
+        }
+        return restaurants.nearby(userId, lat, lng, radius, category, placeSync.enabled(), imported);
     }
 
     @GetMapping("/api/restaurants/{id}")

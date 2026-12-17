@@ -20,7 +20,7 @@ export type RestaurantDetail = { restaurantId: number; name: string; category: C
 export type MenuView = { menuId: number; name: string; price: number };
 export type NearbyRestaurant = { restaurantId: number; name: string; category: Category; latitude: number; longitude: number; distanceMeters: number;
   businessHours: string | null; openStatus: OpenStatus; openStatusLabel: string; imageUrl: string | null; menus: MenuView[]; hiddenMenuCount: number;
-  walkMinutes: number; driveMinutes: number };
+  walkMinutes: number; driveMinutes: number; menuReady: boolean; source: RestaurantSource };
 export type AdminUser = { userId: number; email: string; nickname: string; role: Role; createdAt: string; onboardingCompleted: boolean };
 export type RestaurantSource = 'ADMIN' | 'KAKAO' | 'SEED';
 export type AdminRestaurant = { restaurantId: number; name: string; category: Category; latitude: number; longitude: number;
@@ -28,4 +28,5 @@ export type AdminRestaurant = { restaurantId: number; name: string; category: Ca
 export type RestaurantInput = { name: string; category: Category; latitude: number; longitude: number; businessHours: string | null; imageUrl: string | null };
 export type AdminMenu = { menuId: number; name: string; price: number; ingredients: string[]; ingredientsComplete: boolean };
 export type MenuInput = { name: string; price: number; ingredients: string[] };
-export type Nearby = { lat: number; lng: number; radiusMeters: number; category: Category | null; count: number; items: NearbyRestaurant[] };
+export type Nearby = { lat: number; lng: number; radiusMeters: number; category: Category | null; count: number; items: NearbyRestaurant[];
+  placeSyncEnabled: boolean; importedCount: number };

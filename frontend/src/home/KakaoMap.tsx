@@ -10,6 +10,7 @@ type Props = {
   onSelect: (restaurantId: number) => void;
   onPick?: (lat: number, lng: number) => void;
   picked?: { lat: number; lng: number } | null;
+  onCenterMoved?: (lat: number, lng: number) => void;
 };
 
 export function KakaoMap({ restaurants }: Props) {

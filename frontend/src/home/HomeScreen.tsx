@@ -4,7 +4,8 @@ import { StatusBar } from 'expo-status-bar';
 import { api, ApiError, assetUrl } from '../api';
 import { DragRow } from '../DragRow';
 import { CATEGORY_EMOJI, CATEGORY_LABELS, CATEGORY_ORDER } from '../catalog';
-import { currentPlace, DEMO_PLACE, type Place } from '../location';
+import { currentPlace, DEMO_PLACE, watchPlace, type Place } from '../location';
+import { metersBetween } from '../geo';
 import { RecommendationCards } from '../RecommendationCards';
 import { C } from '../theme';
 import type { Category, MenuCard, Nearby, NearbyRestaurant, Profile, Recommendations, RestaurantDetail, Selection } from '../types';
@@ -40,6 +41,10 @@ export function HomeScreen({ token, email, profile, onEditProfile, onAdmin, onLo
   const [selection, setSelection] = useState<Selection | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [notice, setNotice] = useState('');
+  const [tracking, setTracking] = useState(false);
+  const [mapCenter, setMapCenter] = useState<{ lat: number; lng: number } | null>(null);
+  const [refreshTick, setRefreshTick] = useState(0);
+  const stopWatch = useRef<(() => void) | null>(null);
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const unauthorizedRef = useRef(onUnauthorized);
@@ -58,7 +63,9 @@ export function HomeScreen({ token, email, profile, onEditProfile, onAdmin, onLo
       .catch(e => { if (active) setNearbyError(messageOf(e, '주변 가게를 불러오지 못했어요.')); })
       .finally(() => { if (active) setNearbyLoading(false); });
     return () => { active = false; };
-  }, [token, place.lat, place.lng, category, messageOf]);
+  }, [token, place.lat, place.lng, category, refreshTick, messageOf]);
+
+  useEffect(() => () => { stopWatch.current?.(); stopWatch.current = null; }, []);
 
   useEffect(() => {
     let active = true;
@@ -75,6 +82,7 @@ export function HomeScreen({ token, email, profile, onEditProfile, onAdmin, onLo
     [nearby, openOnly]);
   const sheetItem = nearby?.items.find(r => r.restaurantId === detail?.restaurantId) ?? null;
   const isDemoPlace = place.lat === DEMO_PLACE.lat && place.lng === DEMO_PLACE.lng;
+  const movedAway = mapCenter !== null && metersBetween(mapCenter, place) > 200;
   const restrictionNames = profile.restrictions.map(r => r.ingredientName);
 
   async function run(action: () => Promise<void>) {
@@ -117,13 +125,32 @@ export function HomeScreen({ token, email, profile, onEditProfile, onAdmin, onLo
     });
   }
 
+  function stopTracking() {
+    stopWatch.current?.(); stopWatch.current = null; setTracking(false);
+  }
+
   async function locate() {
     setPlaceMenu(false);
-    await run(async () => { const next = await currentPlace(); setPlace(next); setSelectedId(null); });
+    await run(async () => {
+      stopTracking();
+      const first = await currentPlace();
+      setPlace({ ...first, label: '현재 위치 · 실시간' }); setSelectedId(null); setMapCenter(null);
+      stopWatch.current = await watchPlace(next => {
+        setPlace(old => metersBetween(old, next) >= 50 ? next : old);
+      });
+      setTracking(true);
+    });
   }
 
   function resetPlace() {
-    setPlaceMenu(false); setPlace(DEMO_PLACE); setSelectedId(null); setNotice('');
+    stopTracking();
+    setPlaceMenu(false); setPlace(DEMO_PLACE); setSelectedId(null); setNotice(''); setMapCenter(null);
+  }
+
+  function searchHere() {
+    if (!mapCenter) return;
+    stopTracking();
+    setPlace({ lat: mapCenter.lat, lng: mapCenter.lng, label: '지도에서 고른 위치' }); setSelectedId(null); setMapCenter(null);
   }
 
   function closeSheet() {
@@ -151,7 +178,7 @@ export function HomeScreen({ token, email, profile, onEditProfile, onAdmin, onLo
   const placePanel = placeMenu && <View style={s.placeMenu}>
     <Pressable style={({ pressed }) => [s.placeOption, pressed && s.pressed]} onPress={() => { void locate(); }} accessibilityRole="button">
       <Text style={s.placeOptionTitle}>현재 위치로 찾기 (GPS)</Text>
-      <Text style={s.placeOptionSub}>브라우저 위치 권한을 사용해요</Text>
+      <Text style={s.placeOptionSub}>움직이면 50m마다 주변 가게를 자동으로 다시 찾아요</Text>
     </Pressable>
     <Pressable style={({ pressed }) => [s.placeOption, pressed && s.pressed]} onPress={resetPlace} accessibilityRole="button">
       <Text style={s.placeOptionTitle}>충남대 궁동 (데모 위치)</Text>
@@ -216,24 +243,32 @@ export function HomeScreen({ token, email, profile, onEditProfile, onAdmin, onLo
 
   const mapSection = <View style={[s.mapWrap, wide ? s.mapWide : s.mapNarrow]}>
     <KakaoMap center={{ lat: place.lat, lng: place.lng }} restaurants={restaurants} selectedId={selectedId}
-      onSelect={id => { void openRestaurant(id); }} />
+      onSelect={id => { void openRestaurant(id); }} onCenterMoved={(lat, lng) => setMapCenter({ lat, lng })} />
     <View style={s.mapBadge} pointerEvents="none">
-      <Text style={s.mapBadgeText}>반경 1km · {restaurants.length}곳</Text>
+      <Text style={s.mapBadgeText}>반경 1km · {restaurants.length}곳{tracking ? ' · 실시간 위치' : ''}{nearby?.placeSyncEnabled ? ' · 카카오 장소 연동' : ''}</Text>
     </View>
+    {movedAway && <Pressable onPress={searchHere} style={s.searchHere} accessibilityRole="button">
+      <Text style={s.searchHereText}>↻ 이 지역에서 다시 찾기</Text>
+    </Pressable>}
   </View>;
 
   const listSection = <View style={s.section}>
     <View style={s.sectionHead}>
       <View style={s.flex}>
         <Text style={s.sectionTitle}>{category ? `${CATEGORY_LABELS[category]} 가게` : '내 주변 가게'}</Text>
-        <Text style={s.sectionSub}>가까운 순 · 제외 재료가 들어간 메뉴는 숨겼어요</Text>
+        <Text style={s.sectionSub}>가까운 순 · 제외 재료가 들어간 메뉴는 숨겼어요{nearby && nearby.importedCount > 0 ? ` · 새 장소 ${nearby.importedCount}곳을 불러왔어요` : ''}</Text>
       </View>
-      {nearbyLoading && <ActivityIndicator color={C.red} />}
+      {nearbyLoading ? <ActivityIndicator color={C.red} />
+        : <Pressable onPress={() => setRefreshTick(n => n + 1)} style={s.refresh} accessibilityRole="button" accessibilityLabel="주변 가게 새로고침">
+            <Text style={s.refreshText}>↻ 새로고침</Text>
+          </Pressable>}
     </View>
     {!!nearbyError && <Text style={s.errorText}>{nearbyError}</Text>}
     {!nearbyLoading && !nearbyError && restaurants.length === 0 && <View style={s.empty}>
       <Text style={s.emptyTitle}>조건에 맞는 가게가 없어요</Text>
-      <Text style={s.emptySub}>{isDemoPlace ? '카테고리나 필터를 바꿔 보세요.' : '이 위치 반경 1km에는 등록된 가게가 없어요.'}</Text>
+      <Text style={s.emptySub}>{isDemoPlace ? '카테고리나 필터를 바꿔 보세요.'
+        : nearby?.placeSyncEnabled ? '이 위치 반경 1km에서 찾은 식당이 없어요.'
+        : '이 위치 반경 1km에는 등록된 가게가 없어요. 관리자가 식당을 추가하거나 카카오 REST 키를 설정하면 주변 식당이 표시돼요.'}</Text>
       {!isDemoPlace && <Pressable onPress={resetPlace} style={s.linkButton} accessibilityRole="button">
         <Text style={s.linkText}>충남대 궁동으로 보기</Text>
       </Pressable>}
@@ -271,11 +306,14 @@ function RestaurantRow({ item, active, onPress }: { item: NearbyRestaurant; acti
       <View style={s.rowTop}>
         <Text style={s.rowName} numberOfLines={1}>{item.name}</Text>
         <StatusBadge status={item.openStatus} label={item.openStatusLabel} />
+        {item.source === 'KAKAO' && <View style={s.sourceBadge}><Text style={s.sourceText}>카카오</Text></View>}
       </View>
       <Text style={s.rowMeta} numberOfLines={1}>
         {CATEGORY_LABELS[item.category]} · {item.distanceMeters.toLocaleString()}m · 도보 {item.walkMinutes}분{item.businessHours ? ` · ${item.businessHours}` : ''}
       </Text>
-      <Text style={s.rowMenus} numberOfLines={1}>{item.menus.map(m => `${m.name} ${m.price.toLocaleString()}원`).join('  ·  ')}</Text>
+      {item.menuReady
+        ? <Text style={s.rowMenus} numberOfLines={1}>{item.menus.map(m => `${m.name} ${m.price.toLocaleString()}원`).join('  ·  ')}</Text>
+        : <Text style={s.rowPending} numberOfLines={1}>메뉴 정보 준비 중 · 관리자가 메뉴를 등록하면 추천에 반영돼요</Text>}
       {item.hiddenMenuCount > 0 && <Text style={s.rowHidden}>제외 재료로 메뉴 {item.hiddenMenuCount}개 숨김</Text>}
     </View>
   </Pressable>;
@@ -353,6 +391,12 @@ const s = StyleSheet.create({
   rowMeta: { color: C.sub, fontSize: 12, marginTop: 6 },
   rowMenus: { color: C.text, fontSize: 13, marginTop: 8 },
   rowHidden: { color: C.red, fontSize: 11, marginTop: 6 },
+  rowPending: { color: C.faint, fontSize: 12, marginTop: 8 },
+  sourceBadge: { borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2, backgroundColor: '#3A3000', borderWidth: 1, borderColor: '#FACC15' },
+  sourceText: { color: '#FACC15', fontSize: 10, fontWeight: '800' },
+  searchHere: { position: 'absolute', top: 12, alignSelf: 'center', backgroundColor: C.white, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 9,
+    borderWidth: 2, borderColor: C.red },
+  searchHereText: { color: C.red, fontWeight: '800', fontSize: 13 },
   wide: { flex: 1, flexDirection: 'row' },
   wideLeft: { flex: 1, maxWidth: 680 },
   leftContent: { padding: 20, paddingBottom: 60 },

@@ -47,7 +47,7 @@ export function RestaurantSheet({ visible, detail, item, selection, onClose }: P
               <View style={s.info}><Text style={s.infoLabel}>이동 시간</Text><Text style={s.infoValue}>{travel}</Text></View>
             </View>
             <Text style={s.menuTitle}>메뉴</Text>
-            {menus.length === 0 && <Text style={s.emptyText}>정보 없음</Text>}
+            {menus.length === 0 && <Text style={s.emptyText}>{item && !item.menuReady ? '아직 등록된 메뉴가 없어요. 관리자가 메뉴와 식재료를 등록하면 추천에 반영돼요.' : '정보 없음'}</Text>}
             {menus.map(m => {
               const picked = selection?.menuId === m.menuId;
               return <View key={m.menuId} style={[s.menuRow, picked && s.menuRowPicked]}>

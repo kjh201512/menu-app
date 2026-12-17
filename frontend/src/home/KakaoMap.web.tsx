@@ -10,6 +10,7 @@ type Props = {
   onSelect: (restaurantId: number) => void;
   onPick?: (lat: number, lng: number) => void;
   picked?: { lat: number; lng: number } | null;
+  onCenterMoved?: (lat: number, lng: number) => void;
 };
 
 type MapState = 'loading' | 'ready' | 'error' | 'nokey';
@@ -45,7 +46,7 @@ function pinStyle(selected: boolean): string {
   ].join(';');
 }
 
-export function KakaoMap({ center, restaurants, selectedId, onSelect, onPick, picked }: Props) {
+export function KakaoMap({ center, restaurants, selectedId, onSelect, onPick, picked, onCenterMoved }: Props) {
   const box = useRef<any>(null);
   const map = useRef<any>(null);
   const overlays = useRef<any[]>([]);
@@ -53,6 +54,8 @@ export function KakaoMap({ center, restaurants, selectedId, onSelect, onPick, pi
   selectRef.current = onSelect;
   const pickRef = useRef(onPick);
   pickRef.current = onPick;
+  const movedRef = useRef(onCenterMoved);
+  movedRef.current = onCenterMoved;
   const pickMarker = useRef<any>(null);
   const [state, setState] = useState<MapState>('loading');
   const key = process.env.EXPO_PUBLIC_KAKAO_MAP_KEY;
@@ -66,6 +69,10 @@ export function KakaoMap({ center, restaurants, selectedId, onSelect, onPick, pi
       map.current.addControl(new kakao.maps.ZoomControl(), kakao.maps.ControlPosition.RIGHT);
       kakao.maps.event.addListener(map.current, 'click', (event: any) => {
         if (pickRef.current) pickRef.current(event.latLng.getLat(), event.latLng.getLng());
+      });
+      kakao.maps.event.addListener(map.current, 'dragend', () => {
+        const c = map.current.getCenter();
+        if (movedRef.current) movedRef.current(c.getLat(), c.getLng());
       });
       setState('ready');
     }).catch(() => { if (alive) setState('error'); });

@@ -36,9 +36,10 @@ public class RestaurantService {
     public record NearbyItem(Long restaurantId, String name, String category, double latitude, double longitude,
                              long distanceMeters, String businessHours, String openStatus, String openStatusLabel,
                              String imageUrl, List<MenuView> menus, int hiddenMenuCount,
-                             int walkMinutes, int driveMinutes) {}
+                             int walkMinutes, int driveMinutes, boolean menuReady, String source) {}
 
-    public record Nearby(double lat, double lng, int radiusMeters, String category, int count, List<NearbyItem> items) {}
+    public record Nearby(double lat, double lng, int radiusMeters, String category, int count, List<NearbyItem> items,
+                         boolean placeSyncEnabled, int importedCount) {}
 
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
 
@@ -79,36 +80,45 @@ public class RestaurantService {
     }
 
     @Transactional(readOnly = true)
-    public Nearby nearby(Long userId, double lat, double lng, int radius, Category category) {
+    public Nearby nearby(Long userId, double lat, double lng, int radius, Category category, boolean placeSyncEnabled, int importedCount) {
         if (!validCoordinates(lat, lng))
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_COORDINATES", "위도는 -90~90, 경도는 -180~180의 유한한 숫자여야 합니다.");
         int radiusMeters = Math.max(100, Math.min(3000, radius));
         List<String> blocked = restrictions.findForUser(userId).stream().map(UserRestriction::getIngredientName).toList();
         double latDelta = Math.toDegrees(radiusMeters / GeoDistance.EARTH_RADIUS_METERS);
+        double minLat = Math.max(-90, lat - latDelta);
+        double maxLat = Math.min(90, lat + latDelta);
         Map<Long, List<Menu>> grouped = new LinkedHashMap<>();
-        menus.findCandidates(Math.max(-90, lat - latDelta), Math.min(90, lat + latDelta)).stream()
+        menus.findCandidates(minLat, maxLat).stream()
                 .sorted(Comparator.comparing(Menu::getId))
                 .forEach(m -> grouped.computeIfAbsent(m.getRestaurant().getId(), k -> new ArrayList<>()).add(m));
         LocalTime now = LocalTime.now(SEOUL);
         List<NearbyItem> items = new ArrayList<>();
-        for (List<Menu> list : grouped.values()) {
-            Restaurant r = list.get(0).getRestaurant();
+        for (Restaurant r : restaurants.findByLatitudeBetween(minLat, maxLat)) {
             if (category != null && r.getCategory() != category) continue;
             double distance = GeoDistance.meters(lat, lng, r.getLatitude(), r.getLongitude());
             if (distance > radiusMeters) continue;
+            List<Menu> list = grouped.getOrDefault(r.getId(), List.of());
             List<MenuView> allowed = list.stream()
                     .filter(m -> filter.allowed(m, blocked))
                     .map(m -> new MenuView(m.getId(), m.getName(), m.getPrice()))
                     .toList();
-            if (allowed.isEmpty()) continue;
+            if (!list.isEmpty() && allowed.isEmpty()) continue;
             BusinessHours.Status status = BusinessHours.statusAt(r.getBusinessHours(), now);
             TravelTime.Estimate travel = TravelTime.estimate(distance);
             items.add(new NearbyItem(r.getId(), r.getName(), r.getCategory().name(), r.getLatitude(), r.getLongitude(),
                     Math.round(distance), hours(r), status.name(), status.label(), r.getImageUrl(),
-                    allowed, list.size() - allowed.size(), travel.walkMinutes(), travel.driveMinutes()));
+                    allowed, list.size() - allowed.size(), travel.walkMinutes(), travel.driveMinutes(),
+                    !list.isEmpty(), source(r)));
         }
         items.sort(Comparator.comparingLong(NearbyItem::distanceMeters).thenComparing(NearbyItem::restaurantId));
-        return new Nearby(lat, lng, radiusMeters, category == null ? null : category.name(), items.size(), items);
+        return new Nearby(lat, lng, radiusMeters, category == null ? null : category.name(), items.size(), items,
+                placeSyncEnabled, importedCount);
+    }
+
+    private String source(Restaurant restaurant) {
+        String external = restaurant.getExternalPlaceId();
+        return external.startsWith("admin-") ? "ADMIN" : external.startsWith("kakao-") ? "KAKAO" : "SEED";
     }
 
     private String hours(Restaurant restaurant) {
