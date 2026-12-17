@@ -10,7 +10,7 @@ export type Profile = { nickname: string; preferences: Category[]; restrictions:
 export type ProfileUpdate = { nickname: string; categories: Category[]; items: Restriction[] };
 export type MenuCard = { menuId: number; restaurantId: number; menuName: string; restaurantName: string;
   category: Category; price: number; distanceMeters: number; preferred: boolean; ingredients: string[]; imageUrl: string | null;
-  walkMinutes: number; driveMinutes: number };
+  walkMinutes: number; driveMinutes: number; lowered: boolean };
 export type Recommendations = { sessionId: string; count: number; availableCount: number; message: string; items: MenuCard[] };
 export type Selection = { sessionId: string; menuId: number; restaurantId: number; menuName: string; restaurantName: string };
 export type OpenStatus = 'OPEN' | 'CLOSED' | 'UNKNOWN';
@@ -29,4 +29,4 @@ export type RestaurantInput = { name: string; category: Category; latitude: numb
 export type AdminMenu = { menuId: number; name: string; price: number; ingredients: string[]; ingredientsComplete: boolean };
 export type MenuInput = { name: string; price: number; ingredients: string[] };
 export type Nearby = { lat: number; lng: number; radiusMeters: number; category: Category | null; count: number; items: NearbyRestaurant[];
-  placeSyncEnabled: boolean; importedCount: number };
+  placeSyncEnabled: boolean; importedCount: number; fallbackCategories: Category[] };

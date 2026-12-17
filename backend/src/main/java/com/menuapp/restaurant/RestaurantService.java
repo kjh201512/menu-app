@@ -2,6 +2,8 @@ package com.menuapp.restaurant;
 
 import com.menuapp.common.ApiException;
 import com.menuapp.profile.Category;
+import com.menuapp.profile.UserPreference;
+import com.menuapp.profile.UserPreferenceRepository;
 import com.menuapp.profile.UserRestriction;
 import com.menuapp.profile.UserRestrictionRepository;
 import com.menuapp.recommendation.FilterPolicy;
@@ -39,21 +41,26 @@ public class RestaurantService {
                              int walkMinutes, int driveMinutes, boolean menuReady, String source) {}
 
     public record Nearby(double lat, double lng, int radiusMeters, String category, int count, List<NearbyItem> items,
-                         boolean placeSyncEnabled, int importedCount) {}
+                         boolean placeSyncEnabled, int importedCount, List<String> fallbackCategories) {}
+
+    static final List<Category> DEFAULT_CATEGORIES = List.of(Category.KOREAN, Category.SNACK, Category.CHINESE);
 
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
 
     private final RestaurantRepository restaurants;
     private final MenuRepository menus;
     private final UserRestrictionRepository restrictions;
+    private final UserPreferenceRepository preferences;
     private final FilterPolicy filter;
     private final MapLinkBuilder maps;
 
     public RestaurantService(RestaurantRepository restaurants, MenuRepository menus,
-                             UserRestrictionRepository restrictions, FilterPolicy filter, MapLinkBuilder maps) {
+                             UserRestrictionRepository restrictions, UserPreferenceRepository preferences,
+                             FilterPolicy filter, MapLinkBuilder maps) {
         this.restaurants = restaurants;
         this.menus = menus;
         this.restrictions = restrictions;
+        this.preferences = preferences;
         this.filter = filter;
         this.maps = maps;
     }
@@ -112,8 +119,18 @@ public class RestaurantService {
                     !list.isEmpty(), source(r)));
         }
         items.sort(Comparator.comparingLong(NearbyItem::distanceMeters).thenComparing(NearbyItem::restaurantId));
+        List<String> fallback = category == null && items.stream().noneMatch(NearbyItem::menuReady) ? fallbackCategories(userId) : List.of();
         return new Nearby(lat, lng, radiusMeters, category == null ? null : category.name(), items.size(), items,
-                placeSyncEnabled, importedCount);
+                placeSyncEnabled, importedCount, fallback);
+    }
+
+    List<String> fallbackCategories(Long userId) {
+        List<Category> preferred = preferences.findForUser(userId).stream()
+                .sorted(Comparator.comparingDouble(UserPreference::getWeight).reversed())
+                .map(UserPreference::getCategory)
+                .toList();
+        List<Category> source = preferred.isEmpty() ? DEFAULT_CATEGORIES : preferred;
+        return source.stream().limit(3).map(Category::name).toList();
     }
 
     private String source(Restaurant restaurant) {

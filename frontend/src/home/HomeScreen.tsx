@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Image, Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { api, ApiError, assetUrl } from '../api';
 import { DragRow } from '../DragRow';
 import { CATEGORY_EMOJI, CATEGORY_LABELS, CATEGORY_ORDER } from '../catalog';
-import { currentPlace, DEMO_PLACE, watchPlace, type Place } from '../location';
+import { currentPlace, DEMO_PLACE, PERMISSION_DENIED, watchPlace, type Place } from '../location';
 import { metersBetween } from '../geo';
 import { RecommendationCards } from '../RecommendationCards';
 import { C } from '../theme';
@@ -44,6 +44,7 @@ export function HomeScreen({ token, email, profile, onEditProfile, onAdmin, onLo
   const [tracking, setTracking] = useState(false);
   const [mapCenter, setMapCenter] = useState<{ lat: number; lng: number } | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
+  const [manualGuide, setManualGuide] = useState(false);
   const stopWatch = useRef<(() => void) | null>(null);
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
@@ -133,7 +134,10 @@ export function HomeScreen({ token, email, profile, onEditProfile, onAdmin, onLo
     setPlaceMenu(false);
     await run(async () => {
       stopTracking();
-      const first = await currentPlace();
+      let first: Place;
+      try { first = await currentPlace(); }
+      catch (e) { if (e instanceof Error && e.message === PERMISSION_DENIED) setManualGuide(true); throw e; }
+      setManualGuide(false);
       setPlace({ ...first, label: '현재 위치 · 실시간' }); setSelectedId(null); setMapCenter(null);
       stopWatch.current = await watchPlace(next => {
         setPlace(old => metersBetween(old, next) >= 50 ? next : old);
@@ -150,7 +154,7 @@ export function HomeScreen({ token, email, profile, onEditProfile, onAdmin, onLo
   function searchHere() {
     if (!mapCenter) return;
     stopTracking();
-    setPlace({ lat: mapCenter.lat, lng: mapCenter.lng, label: '지도에서 고른 위치' }); setSelectedId(null); setMapCenter(null);
+    setPlace({ lat: mapCenter.lat, lng: mapCenter.lng, label: '지도에서 고른 위치' }); setSelectedId(null); setMapCenter(null); setManualGuide(false);
   }
 
   function closeSheet() {
@@ -180,6 +184,10 @@ export function HomeScreen({ token, email, profile, onEditProfile, onAdmin, onLo
       <Text style={s.placeOptionTitle}>현재 위치로 찾기 (GPS)</Text>
       <Text style={s.placeOptionSub}>움직이면 50m마다 주변 가게를 자동으로 다시 찾아요</Text>
     </Pressable>
+    <Pressable style={({ pressed }) => [s.placeOption, pressed && s.pressed]} onPress={() => { setPlaceMenu(false); setManualGuide(true); }} accessibilityRole="button">
+      <Text style={s.placeOptionTitle}>지도에서 직접 고르기</Text>
+      <Text style={s.placeOptionSub}>위치 권한 없이 지도를 옮겨 원하는 곳을 찾아요</Text>
+    </Pressable>
     <Pressable style={({ pressed }) => [s.placeOption, pressed && s.pressed]} onPress={resetPlace} accessibilityRole="button">
       <Text style={s.placeOptionTitle}>충남대 궁동 (데모 위치)</Text>
       <Text style={s.placeOptionSub}>데모 가게 16곳이 있는 곳이에요</Text>
@@ -189,6 +197,26 @@ export function HomeScreen({ token, email, profile, onEditProfile, onAdmin, onLo
   const noticeBar = !!notice && <View style={s.notice}>
     <Text style={s.noticeText}>{notice}</Text>
     <Pressable onPress={() => setNotice('')} accessibilityRole="button"><Text style={s.noticeClose}>닫기</Text></Pressable>
+  </View>;
+
+  const guideBar = manualGuide && <View style={s.guide} accessibilityRole="summary">
+    <Text style={s.guideTitle}>위치를 직접 정해 주세요</Text>
+    <Text style={s.guideText}>1. 지도를 끌어 원하는 위치로 옮겨요{'\n'}2. 지도 위 '↻ 이 지역에서 다시 찾기'를 눌러요{'\n'}3. 그 위치 기준으로 주변 가게와 추천 메뉴가 바뀌어요</Text>
+    <Pressable onPress={() => setManualGuide(false)} accessibilityRole="button"><Text style={s.noticeClose}>닫기</Text></Pressable>
+  </View>;
+
+  const fallback = nearby?.fallbackCategories ?? [];
+  const fallbackBox = fallback.length > 0 && <View style={s.fallback}>
+    <Text style={s.fallbackTitle}>기본 카테고리 추천</Text>
+    <Text style={s.emptySub}>이 근처 반경 1km에 메뉴 정보가 있는 가게가 없어서 {profile.preferences.length ? '선호 카테고리' : '많이 찾는 카테고리'}를 대신 추천해요.</Text>
+    <View style={s.fallbackRow}>
+      {fallback.map(c => <Pressable key={c} style={({ pressed }) => [s.fallbackItem, pressed && s.pressed]} accessibilityRole="link"
+        onPress={() => { void Linking.openURL(`https://map.kakao.com/link/search/${encodeURIComponent(CATEGORY_LABELS[c])}`); }}>
+        <Text style={s.categoryEmoji}>{CATEGORY_EMOJI[c]}</Text>
+        <Text style={s.fallbackName}>{CATEGORY_LABELS[c]}</Text>
+        <Text style={s.fallbackHint}>카카오맵에서 찾기</Text>
+      </Pressable>)}
+    </View>
   </View>;
 
   const categoryBar = <DragRow contentContainerStyle={s.categories}>
@@ -239,6 +267,7 @@ export function HomeScreen({ token, email, profile, onEditProfile, onAdmin, onLo
     {recs && recs.count === 0 && <Pressable onPress={() => { void freshRecs(); }} style={s.linkButton} accessibilityRole="button">
       <Text style={s.linkText}>처음부터 다시 추천받기</Text>
     </Pressable>}
+    {recs && recs.count === 0 && fallbackBox}
   </View>;
 
   const mapSection = <View style={[s.mapWrap, wide ? s.mapWide : s.mapNarrow]}>
@@ -284,12 +313,12 @@ export function HomeScreen({ token, email, profile, onEditProfile, onAdmin, onLo
     {wide
       ? <View style={s.wide}>
           <ScrollView style={s.wideLeft} contentContainerStyle={s.leftContent}>
-            {noticeBar}{categoryBar}{filters}{recSection}{listSection}
+            {noticeBar}{guideBar}{categoryBar}{filters}{recSection}{listSection}
           </ScrollView>
           <View style={s.wideRight}>{mapSection}</View>
         </View>
       : <ScrollView contentContainerStyle={s.narrowContent}>
-          {noticeBar}{categoryBar}{filters}{mapSection}{recSection}{listSection}
+          {noticeBar}{guideBar}{categoryBar}{filters}{mapSection}{recSection}{listSection}
         </ScrollView>}
     {busy && <View style={s.busy} pointerEvents="none"><ActivityIndicator color={C.red} /></View>}
     <RestaurantSheet visible={sheetOpen} detail={detail} item={sheetItem} selection={selection} onClose={closeSheet} />
@@ -375,6 +404,15 @@ const s = StyleSheet.create({
   mapBadge: { position: 'absolute', top: 12, left: 12, backgroundColor: 'rgba(11,11,13,0.85)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
   mapBadgeText: { color: C.white, fontWeight: '700', fontSize: 12 },
   errorText: { color: C.red, marginBottom: 10 },
+  guide: { backgroundColor: C.surface2, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: C.red, marginBottom: 12 },
+  guideTitle: { fontWeight: '800', color: C.text, marginBottom: 6 },
+  guideText: { color: C.sub, lineHeight: 20, marginBottom: 6 },
+  fallback: { marginTop: 14, paddingTop: 14, borderTopWidth: 1, borderTopColor: C.line },
+  fallbackTitle: { fontWeight: '800', color: C.text, fontSize: 15 },
+  fallbackRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10 },
+  fallbackItem: { width: 108, alignItems: 'center', paddingVertical: 12, borderRadius: 14, borderWidth: 1, borderColor: C.line, backgroundColor: C.bg },
+  fallbackName: { fontWeight: '800', color: C.text, marginTop: 4 },
+  fallbackHint: { fontSize: 11, color: C.sub, marginTop: 2 },
   empty: { backgroundColor: C.surface, borderRadius: 16, padding: 22, borderWidth: 1, borderColor: C.line },
   emptyTitle: { color: C.text, fontWeight: '800', fontSize: 16 },
   emptySub: { color: C.sub, marginTop: 6 },
