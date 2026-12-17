@@ -45,6 +45,7 @@ export function HomeScreen({ token, email, profile, onEditProfile, onAdmin, onLo
   const [mapCenter, setMapCenter] = useState<{ lat: number; lng: number } | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
   const [manualGuide, setManualGuide] = useState(false);
+  const [testMove, setTestMove] = useState(false);
   const stopWatch = useRef<(() => void) | null>(null);
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
@@ -149,6 +150,16 @@ export function HomeScreen({ token, email, profile, onEditProfile, onAdmin, onLo
   function resetPlace() {
     stopTracking();
     setPlaceMenu(false); setPlace(DEMO_PLACE); setSelectedId(null); setNotice(''); setMapCenter(null);
+  }
+
+  function toggleTestMove() {
+    if (!testMove) stopTracking();
+    setTestMove(v => !v);
+  }
+
+  function moveTo(lat: number, lng: number) {
+    stopTracking();
+    setPlace({ lat, lng, label: '테스트 위치' }); setSelectedId(null); setMapCenter(null); setManualGuide(false); setNotice('');
   }
 
   function searchHere() {
@@ -272,13 +283,17 @@ export function HomeScreen({ token, email, profile, onEditProfile, onAdmin, onLo
 
   const mapSection = <View style={[s.mapWrap, wide ? s.mapWide : s.mapNarrow]}>
     <KakaoMap center={{ lat: place.lat, lng: place.lng }} restaurants={restaurants} selectedId={selectedId}
-      onSelect={id => { void openRestaurant(id); }} onCenterMoved={(lat, lng) => setMapCenter({ lat, lng })} />
+      onSelect={id => { void openRestaurant(id); }} onCenterMoved={(lat, lng) => setMapCenter({ lat, lng })}
+      onPick={testMove ? moveTo : undefined} />
     <View style={s.mapBadge} pointerEvents="none">
       <Text style={s.mapBadgeText}>반경 1km · {restaurants.length}곳{tracking ? ' · 실시간 위치' : ''}{nearby?.placeSyncEnabled ? ' · 카카오 장소 연동' : ''}</Text>
     </View>
-    {movedAway && <Pressable onPress={searchHere} style={s.searchHere} accessibilityRole="button">
+    {movedAway && !testMove && <Pressable onPress={searchHere} style={s.searchHere} accessibilityRole="button">
       <Text style={s.searchHereText}>↻ 이 지역에서 다시 찾기</Text>
     </Pressable>}
+    <Pressable onPress={toggleTestMove} style={[s.testMove, testMove && s.testMoveOn]} accessibilityRole="switch" accessibilityState={{ checked: testMove }}>
+      <Text style={[s.testMoveText, testMove && s.testMoveTextOn]}>{testMove ? '📍 지도를 누르면 내 위치가 옮겨져요 · 끄기' : '📍 클릭으로 내 위치 옮기기 · 테스트'}</Text>
+    </Pressable>
   </View>;
 
   const listSection = <View style={s.section}>
@@ -432,6 +447,11 @@ const s = StyleSheet.create({
   rowPending: { color: C.faint, fontSize: 12, marginTop: 8 },
   sourceBadge: { borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2, backgroundColor: '#3A3000', borderWidth: 1, borderColor: '#FACC15' },
   sourceText: { color: '#FACC15', fontSize: 10, fontWeight: '800' },
+  testMove: { position: 'absolute', left: 12, bottom: 12, backgroundColor: 'rgba(11,11,13,0.85)', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 9,
+    borderWidth: 1, borderColor: C.line },
+  testMoveOn: { backgroundColor: C.white, borderColor: C.red, borderWidth: 2 },
+  testMoveText: { color: C.text, fontWeight: '700', fontSize: 12 },
+  testMoveTextOn: { color: C.red },
   searchHere: { position: 'absolute', top: 12, alignSelf: 'center', backgroundColor: C.white, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 9,
     borderWidth: 2, borderColor: C.red },
   searchHereText: { color: C.red, fontWeight: '800', fontSize: 13 },
